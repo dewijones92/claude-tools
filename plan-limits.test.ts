@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { after, test } from "node:test";
+import { after, test, type TestContext } from "node:test";
 
 const root = mkdtempSync(join(tmpdir(), "plan-limits-test-"));
 process.env["HOME"] = root;
@@ -107,17 +107,41 @@ const UNREADABLE_BODIES: Record<string, unknown> = {
   "every percent is null": { limits: [{ kind: "session", percent: null }] },
   "the limits list is empty": { limits: [] },
 };
+function answerWith(t: TestContext, body: unknown): void {
+  const credentials = join(root, ".claude", ".credentials.json");
+  const expired = readFileSync(credentials, "utf8");
+  t.after(() => writeFileSync(credentials, expired));
+  writeFileSync(
+    credentials,
+    JSON.stringify({ claudeAiOauth: { accessToken: "fake-test-token", expiresAt: Date.now() + 3_600_000 } }),
+  );
+  t.mock.method(globalThis, "fetch", () => Promise.resolve(Response.json(body)));
+  writeCache({ last_attempt_at: new Date(Date.now() - 600_000).toISOString(), data: data(600_000) });
+}
+
+test("a reply's percentages, kinds and reset times are read as they are", async (t) => {
+  const resetsAt = "2030-01-01T00:00:00Z";
+  answerWith(t, {
+    limits: [
+      { kind: "session", percent: 98, resets_at: resetsAt, is_active: true },
+      { kind: "weekly_all", percent: 41.5, resets_at: resetsAt, is_active: false },
+    ],
+  });
+  const limits = await fetchPlanLimits();
+  assert.ok(!("error" in limits));
+  assert.equal(limits.fetch_error, undefined);
+  assert.deepEqual(
+    limits.limits.map((limit) => [limit.kind, limit.percent_used, limit.resets_at]),
+    [
+      ["session", 98, resetsAt],
+      ["weekly_all", 41.5, resetsAt],
+    ],
+  );
+});
+
 for (const [name, body] of Object.entries(UNREADABLE_BODIES)) {
   test(`a reply is an error, not an empty reading, when ${name}`, async (t) => {
-    const credentials = join(root, ".claude", ".credentials.json");
-    const expired = readFileSync(credentials, "utf8");
-    t.after(() => writeFileSync(credentials, expired));
-    writeFileSync(
-      credentials,
-      JSON.stringify({ claudeAiOauth: { accessToken: "fake-test-token", expiresAt: Date.now() + 3_600_000 } }),
-    );
-    t.mock.method(globalThis, "fetch", () => Promise.resolve(Response.json(body)));
-    writeCache({ last_attempt_at: new Date(Date.now() - 600_000).toISOString(), data: data(600_000) });
+    answerWith(t, body);
 
     const limits = await fetchPlanLimits();
     assert.ok(!("error" in limits));

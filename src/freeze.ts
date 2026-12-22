@@ -345,7 +345,9 @@ async function apply(freeze: boolean, log: Logger): Promise<FreezeOutcome> {
     if (cgroup !== null && self.has(cgroup)) {
       // freezing this scope would stop the monitor, or something it descends
       // from, and nothing would be left to release it
-      log.debug("freeze.self-skipped", "not touching a cgroup the monitor lives in", { cgroup });
+      const detail = { cgroup, pid: target.pid };
+      if (freeze) log.warn("freeze.self-skipped", "NOT paused: it shares a cgroup with the monitor", detail);
+      else log.debug("freeze.self-skipped", "not touching a cgroup the monitor lives in", detail);
       continue;
     }
 
