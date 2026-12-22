@@ -48,7 +48,13 @@ export default tseslint.config(
     // the product, not stray debug. Inside src/ it stays banned, so library
     // code cannot print behind a caller's back or corrupt a JSON stdout.
     // src/cli.ts is the usage/exit helper, so it prints by definition.
-    files: ["claude-usage.ts", "claude-usage-monitor.ts", "claude-transcript.ts", "src/cli.ts"],
+    files: [
+      "claude-usage.ts",
+      "claude-usage-monitor.ts",
+      "claude-transcript.ts",
+      "wsl-memory-watchdog.ts",
+      "src/cli.ts",
+    ],
     rules: { "no-console": "off" },
   },
   {

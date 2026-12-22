@@ -1,6 +1,6 @@
 # Claude Code tooling
 
-Four tools sharing `src/`. Plain TypeScript run directly by Node (>= 23.6) — **no build step**,
+Tools sharing `src/`. Plain TypeScript run directly by Node (>= 23.6) — **no build step**,
 no bundler; `.ts` files are executed as-is and imports carry the `.ts` extension.
 
 | Tool | What it is |
@@ -8,6 +8,7 @@ no bundler; `.ts` files are executed as-is and imports carry the `.ts` extension
 | `claude-usage-monitor.ts` | The usage tripwire + agent restore loop. Runs every minute from a systemd user timer. |
 | `claude-usage.ts` | Token/cost usage plus live plan limits, as JSON on stdout. |
 | `claude-transcript.ts` | fzf-pick any past session, export the whole transcript to the clipboard. |
+| `wsl-memory-watchdog.ts` | Windows toast before the WSL VM runs out of memory. Runs every 5 minutes from its own timer. |
 | `src/` | Shared: plan limits, kill, notify, logging, agents, session index/render. |
 
 Four things every file should reach for rather than rewrite. Each of these previously had
@@ -90,7 +91,7 @@ time is always worth paying. There is deliberately **no warning tier** anywhere:
 
 Three rules carry deliberate, documented exceptions. Do not "clean them up":
 
-- `no-console` is **off in the four CLI entry points and `src/cli.ts`** (their console output is
+- `no-console` is **off in the CLI entry points and `src/cli.ts`** (their console output is
   the product) and **on everywhere else in `src/`**, so library code cannot print behind a
   caller's back or corrupt a JSON stdout.
 - `no-floating-promises` is **off in test files only** — `node:test`'s `test()` returns a
