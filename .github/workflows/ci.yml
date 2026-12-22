@@ -18,7 +18,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Let the tests make their own process namespaces
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Let the tests make their own process namespaces and cgroups
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo loginctl enable-linger "$USER"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
       - run: npm install --no-audit --no-fund
-      - run: npm run check
+      - run: systemd-run --user --scope --quiet npm run check
