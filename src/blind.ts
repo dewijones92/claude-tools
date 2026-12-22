@@ -1,0 +1,39 @@
+import { TOKEN_EXPIRED_ERROR, TOKEN_MISSING_ERRORS } from "./plan-limits.ts";
+
+export interface LastKnownLimit {
+  readonly percent: number;
+  readonly resetsAt: string | null;
+}
+
+export interface BlindDecision {
+  readonly action: "none" | "pause" | "release";
+  readonly reason: string;
+}
+
+export function pausesWhenBlind(env: NodeJS.ProcessEnv): boolean {
+  return env["CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND"] === "1";
+}
+
+export function decideBlind(input: {
+  readonly enabled: boolean;
+  readonly error: string;
+  readonly lastKnown: readonly LastKnownLimit[];
+  readonly threshold: number;
+  readonly now: number;
+}): BlindDecision {
+  if (!input.enabled) return { action: "none", reason: "pausing when blind is not enabled" };
+  if (TOKEN_MISSING_ERRORS.has(input.error)) {
+    return { action: "none", reason: "not signed in, so nothing can spend" };
+  }
+  if (input.error !== TOKEN_EXPIRED_ERROR) {
+    return { action: "pause", reason: "usage cannot be read and Claude may be spending" };
+  }
+  const stillBreached = input.lastKnown.some((limit) => {
+    if (limit.percent < input.threshold) return false;
+    const resetsAt = limit.resetsAt === null ? Number.NaN : Date.parse(limit.resetsAt);
+    return Number.isNaN(resetsAt) || resetsAt > input.now;
+  });
+  return stillBreached
+    ? { action: "none", reason: "token expired inside a breached window; staying paused until it resets" }
+    : { action: "release", reason: "token expired and only a running Claude can renew it" };
+}

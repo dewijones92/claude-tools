@@ -1,0 +1,23 @@
+{
+  "name": "claude-usage",
+  "private": true,
+  "type": "module",
+  "description": "Claude Code tools: token/cost usage as JSON, and a transcript picker that exports any past session to the clipboard (runs on Node >= 23.6, no build step)",
+  "scripts": {
+    "check": "npm run typecheck && npm run lint && npm test",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0 --report-unused-disable-directives",
+    "lint:fix": "eslint . --fix",
+    "test": "node --throw-deprecation --pending-deprecation --test *.test.ts",
+    "e2e": "node --throw-deprecation ./e2e-restore-loop.ts"
+  },
+  "engines": {
+    "node": ">=23.6"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "eslint": "^9.39.5",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.66.0"
+  }
+}
