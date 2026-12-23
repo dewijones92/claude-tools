@@ -102,7 +102,7 @@ const STATE_PATH = join(
   "monitor-state.json",
 );
 const STEP_PERCENT = 5;
-const HOLD_INTERVAL_MS = 1_000;
+const HOLD_INTERVAL_MS = 200;
 
 /** One toast per failure episode, once ticks have been failing this long. */
 const FAILURE_NOTICE_MS = 30 * 60_000;
@@ -612,7 +612,7 @@ function windowKeyOf(items: readonly WatchedItem[]): string | null {
 }
 
 async function holdPaused(seconds: number): Promise<void> {
-  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("--hold needs a number of seconds");
+  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("write --hold=SECONDS, for example --hold=55");
   log.info("hold.start", "pausing anything that starts until the next tick", { seconds, pid: process.pid });
   const until = Date.now() + seconds * 1_000;
   let paused = 0;
@@ -654,9 +654,9 @@ async function main(): Promise<void> {
     process.exit(ok ? 0 : 1);
   }
 
-  const hold = process.argv.find((argument) => argument.startsWith("--hold="));
+  const hold = process.argv.find((argument) => argument.startsWith("--hold"));
   if (hold !== undefined) {
-    await holdPaused(Number(hold.slice("--hold=".length)));
+    await holdPaused(Number(hold.replace(/^--hold=?/, "") || Number.NaN));
     return;
   }
 

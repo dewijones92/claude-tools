@@ -81,7 +81,8 @@ const ADMINISTRATIVE = new Set([
 
 export function isClaudeSession(comm: string, argv: readonly string[], exe = ""): boolean {
   if (!isClaudeProcess(comm, argv[0] ?? "", exe)) return false;
-  return !ADMINISTRATIVE.has(argv[1] ?? "");
+  const evaluatesPlugin = /^plugins?$/.test(argv[1] ?? "") && argv[2] === "eval";
+  return evaluatesPlugin || !ADMINISTRATIVE.has(argv[1] ?? "");
 }
 
 /** This process and everything above it in the parent chain. */
@@ -115,6 +116,7 @@ export async function listClaudeProcesses(includeAdministrative = false): Promis
     const cmdline = await readProcFile(pid, "cmdline");
     if (comm === null || cmdline === null) continue;
     const argv = cmdline.split("\0").filter((part) => part !== "");
+    if (argv.length === 0) continue;
     const exe = await programPath(pid);
     const wanted = includeAdministrative
       ? isClaudeProcess(comm.trim(), argv[0] ?? "", exe)

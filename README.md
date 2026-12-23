@@ -12,7 +12,8 @@ node ./claude-usage-monitor.ts --status   # is it working, and what has it pause
 ```
 
 In a container without systemd, run `node claude-usage-monitor.ts` once a minute yourself. While it has Claude paused, run
-`node claude-usage-monitor.ts --hold=55` between those runs, so that a new session cannot start work.
+`node claude-usage-monitor.ts --hold=55` between those runs, so that a new session is stopped
+within a fraction of a second instead of up to a minute.
 
 | Setting | Effect |
 |---|---|

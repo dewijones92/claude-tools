@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { blindAfterMs, decideBlind } from "./src/blind.ts";
-import { readingAgeMs, TOKEN_EXPIRED_ERROR } from "./src/plan-limits.ts";
+import { isFreshReading, readingAgeMs, TOKEN_EXPIRED_ERROR } from "./src/plan-limits.ts";
 import { killThreshold } from "./src/thresholds.ts";
 
 const NOW = Date.parse("2026-12-22T12:00:00Z");
@@ -32,6 +32,12 @@ test("a reading from the future is never fresh", () => {
   assert.equal(readingAgeMs("2099-01-01T00:00:00Z", NOW), Number.POSITIVE_INFINITY);
   assert.equal(readingAgeMs("not a date", NOW), Number.POSITIVE_INFINITY);
   assert.equal(readingAgeMs(EARLIER, NOW), 3_600_000);
+  assert.equal(isFreshReading("2026-12-22T11:59:30Z", NOW), true);
+  assert.equal(isFreshReading("2026-12-22T12:00:03Z", NOW), false);
+});
+
+test("a clock that slipped a few seconds does not make the last reading useless", () => {
+  assert.equal(readingAgeMs("2026-12-22T12:00:03Z", NOW), 0);
 });
 
 test("an expired token releases once the breached window has reset", () => {

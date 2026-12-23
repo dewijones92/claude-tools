@@ -178,10 +178,12 @@ an unattended box; unset, nothing changes:
 | Variable | Effect |
 |---|---|
 | `CLAUDE_USAGE_MONITOR_PAUSE_PERCENT` | Pause at this instead of 99. Must be above 90 and at most 100; anything else keeps 99. `tick.start` logs the value in use. |
-| `CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND=1` | Pause when usage has been unreadable for 10 minutes, or 2 minutes when the last reading was 90% or more, not just report it (`src/blind.ts`). Also pause when there is no subscription login at all: a Claude that runs then is on an API key, which is paid. `claude auth login` is never paused, so signing in still works. An expired token releases instead, once the breached window has reset, because only a running Claude renews the token that usage is read with. |
+| `CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND=1` | Pause when usage has been unreadable for 10 minutes, or 2 minutes when the last reading was 90% or more, not just report it (`src/blind.ts`). Also pause when there is no subscription login at all: a Claude that runs then is on an API key, which is paid. `claude auth login` is never paused, so sign in with that; `/login` inside a session is paused. An expired token releases instead, once the breached window has reset, because only a running Claude renews the token that usage is read with. |
 
-`--hold=SECONDS` pauses any Claude that starts during that time, once a second, without reading usage. Run it between
-ticks while a pause is on; without it a new session runs until the next tick.
+`--hold=SECONDS` pauses any Claude that starts during that time, looking five times a second, without reading usage. Run it
+only between ticks, and only after a tick that paused: it pauses every session whatever the usage, and one that overlaps a
+tick pauses again what the tick released. Without it a new session runs until the next tick. It narrows the gap and does
+not close it: a request sent before the pause is still answered and still counts.
 
 Thawing is **unconditional and idempotent** on every non-breaching tick, so there is no
 frozen-pid list to lose and a crashed monitor cannot leave a session frozen beyond one tick.
