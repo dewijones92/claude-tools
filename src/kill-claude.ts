@@ -16,7 +16,8 @@
  * so in production nothing is spared).
  */
 
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, readlink } from "node:fs/promises";
+import { basename } from "node:path";
 
 /** SIGTERM grace before survivors are SIGKILLed. */
 const TERM_GRACE_MS = 5_000;
@@ -42,19 +43,45 @@ async function readProcFile(pid: number, name: string): Promise<string | null> {
   }
 }
 
-function isClaudeProcess(comm: string, argv0: string): boolean {
-  if (comm === "claude") return true;
+const PROGRAM_NAMES = new Set(["claude", "claude.exe"]);
+
+async function programPath(pid: number): Promise<string> {
+  try {
+    return await readlink(`/proc/${pid}/exe`);
+  } catch {
+    return "";
+  }
+}
+
+function isClaudeProcess(comm: string, argv0: string, exe: string): boolean {
+  if (PROGRAM_NAMES.has(comm) || PROGRAM_NAMES.has(basename(exe.replace(/ \(deleted\)$/, "")))) return true;
   if (argv0.includes("/.local/share/claude/versions/")) return true;
   // the daemon rewrites children's argv0 to display strings like
   // "claude bg-pty-host" (one argv element, space inside), so compare only
   // the first word
   const head = argv0.split(" ", 1)[0] ?? "";
-  return head === "claude" || head.endsWith("/bin/claude");
+  return PROGRAM_NAMES.has(head) || head.endsWith("/bin/claude") || head.endsWith("/claude.exe");
 }
 
-export function isClaudeSession(comm: string, argv: readonly string[]): boolean {
-  if (!isClaudeProcess(comm, argv[0] ?? "")) return false;
-  return !new Set(["plugin", "plugins", "mcp", "auth", "agents", "doctor", "update", "install", "uninstall"]).has(argv[1] ?? "");
+const ADMINISTRATIVE = new Set([
+  "plugin",
+  "plugins",
+  "mcp",
+  "auth",
+  "agents",
+  "doctor",
+  "update",
+  "install",
+  "uninstall",
+  "--version",
+  "-v",
+  "--help",
+  "-h",
+]);
+
+export function isClaudeSession(comm: string, argv: readonly string[], exe = ""): boolean {
+  if (!isClaudeProcess(comm, argv[0] ?? "", exe)) return false;
+  return !ADMINISTRATIVE.has(argv[1] ?? "");
 }
 
 /** This process and everything above it in the parent chain. */
@@ -88,7 +115,11 @@ export async function listClaudeProcesses(includeAdministrative = false): Promis
     const cmdline = await readProcFile(pid, "cmdline");
     if (comm === null || cmdline === null) continue;
     const argv = cmdline.split("\0").filter((part) => part !== "");
-    if (includeAdministrative ? !isClaudeProcess(comm.trim(), argv[0] ?? "") : !isClaudeSession(comm.trim(), argv)) continue;
+    const exe = await programPath(pid);
+    const wanted = includeAdministrative
+      ? isClaudeProcess(comm.trim(), argv[0] ?? "", exe)
+      : isClaudeSession(comm.trim(), argv, exe);
+    if (!wanted) continue;
     found.push({ pid, command: argv.join(" ") });
   }
   return found;

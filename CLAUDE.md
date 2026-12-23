@@ -178,7 +178,10 @@ an unattended box; unset, nothing changes:
 | Variable | Effect |
 |---|---|
 | `CLAUDE_USAGE_MONITOR_PAUSE_PERCENT` | Pause at this instead of 99. Must be above 90 and at most 100; anything else keeps 99. `tick.start` logs the value in use. |
-| `CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND=1` | Pause when usage has been unreadable for `MAX_STALE_MS`, not just report it (`src/blind.ts`). An expired token releases instead, once the breached window has reset, because only a running Claude renews the token that usage is read with. |
+| `CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND=1` | Pause when usage has been unreadable for 10 minutes, or 2 minutes when the last reading was 90% or more, not just report it (`src/blind.ts`). Also pause when there is no subscription login at all: a Claude that runs then is on an API key, which is paid. `claude auth login` is never paused, so signing in still works. An expired token releases instead, once the breached window has reset, because only a running Claude renews the token that usage is read with. |
+
+`--hold=SECONDS` pauses any Claude that starts during that time, once a second, without reading usage. Run it between
+ticks while a pause is on; without it a new session runs until the next tick.
 
 Thawing is **unconditional and idempotent** on every non-breaching tick, so there is no
 frozen-pid list to lose and a crashed monitor cannot leave a session frozen beyond one tick.
@@ -287,7 +290,7 @@ three pollers share one OAuth budget (the statusline, a `watch claude-usage.ts`,
 and `plan-limits.ts` serves any reading under 60s old without a network call, so a one-minute
 tick adds at most one request a minute and often none. A 429 once disabled the tripwire entirely;
 it no longer can, because a tick works from the last good reading while it is younger than
-`MAX_STALE_MS`. Going below a minute would buy nothing, since the cache would answer anyway. The
+`blindAfterMs()` allows. A reading dated in the future is never trusted. Going below a minute would buy nothing, since the cache would answer anyway. The
 `resets_at` one-shot still arms an extra tick at the reset boundary. Do not add another poller.
 
 ## Testing pyramid

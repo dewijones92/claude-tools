@@ -93,6 +93,11 @@ async function writeCache(envelope: CacheEnvelope): Promise<void> {
   }
 }
 
+export function readingAgeMs(asOf: string, now: number): number {
+  const age = now - Date.parse(asOf);
+  return Number.isNaN(age) || age < 0 ? Number.POSITIVE_INFINITY : age;
+}
+
 const NO_CREDENTIALS_ERROR = `could not read ${CREDENTIALS_PATH}`;
 const NO_OAUTH_ERROR = "no claudeAiOauth entry in credentials file";
 const NO_TOKEN_ERROR = "no access token in credentials file";
@@ -254,7 +259,7 @@ function backoffNotice(lastError: string | null): string {
 export async function fetchPlanLimits(policy: FetchPolicy = {}): Promise<PlanLimits> {
   const envelope = await readCache();
   const data = envelope?.data ?? null;
-  if (data !== null && Date.now() - Date.parse(data.as_of) < CACHE_FRESH_MS) {
+  if (data !== null && readingAgeMs(data.as_of, Date.now()) < CACHE_FRESH_MS) {
     return data;
   }
 

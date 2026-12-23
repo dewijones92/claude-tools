@@ -149,3 +149,10 @@ for (const [name, body] of Object.entries(UNREADABLE_BODIES)) {
     assert.equal(limits.limits[0]?.percent_used, 86);
   });
 }
+
+test("a cached reading dated in the future is fetched again, not trusted", async () => {
+  writeCache({ last_attempt_at: new Date(0).toISOString(), data: data(-3_600_000), last_error: null });
+  const limits = await fetchPlanLimits();
+  assert.ok(!("error" in limits));
+  assert.equal(limits.fetch_error, EXPIRED_TOKEN_ERROR);
+});
