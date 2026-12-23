@@ -684,6 +684,7 @@ async function main(): Promise<void> {
   const blindAfter = blindAfterMs(
     pausesWhenBlind(process.env),
     Math.max(0, ...items.map((item) => item.percent)),
+    fetchError,
   );
   if (fetchError !== undefined && staleMs >= blindAfter) {
     const age = Number.isFinite(staleMs) ? `${Math.round(staleMs / 60_000)}m old` : "undated";
