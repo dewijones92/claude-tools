@@ -35,6 +35,7 @@ const CACHE_PATH = cachePath("plan-limits.json");
 const CACHE_FRESH_MS = 60_000;
 /** Don't retry the endpoint for this long after a failed attempt. */
 const ATTEMPT_BACKOFF_MS = 30_000;
+const CLOCK_SKEW_MS = 2 * 60_000;
 
 /** Cache envelope: the last good data plus when a fetch was last attempted. */
 interface CacheEnvelope {
@@ -91,6 +92,17 @@ async function writeCache(envelope: CacheEnvelope): Promise<void> {
   } catch {
     // cache is best-effort; the fresh data is still returned
   }
+}
+
+export function readingAgeMs(asOf: string, now: number): number {
+  const age = now - Date.parse(asOf);
+  if (Number.isNaN(age) || age < -CLOCK_SKEW_MS) return Number.POSITIVE_INFINITY;
+  return Math.max(0, age);
+}
+
+export function isFreshReading(asOf: string, now: number): boolean {
+  const age = now - Date.parse(asOf);
+  return age >= 0 && age < CACHE_FRESH_MS;
 }
 
 const NO_CREDENTIALS_ERROR = `could not read ${CREDENTIALS_PATH}`;
@@ -254,7 +266,7 @@ function backoffNotice(lastError: string | null): string {
 export async function fetchPlanLimits(policy: FetchPolicy = {}): Promise<PlanLimits> {
   const envelope = await readCache();
   const data = envelope?.data ?? null;
-  if (data !== null && Date.now() - Date.parse(data.as_of) < CACHE_FRESH_MS) {
+  if (data !== null && isFreshReading(data.as_of, Date.now())) {
     return data;
   }
 

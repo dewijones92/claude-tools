@@ -7,8 +7,17 @@ import { isClaudeSession } from "./src/kill-claude.ts";
 test("administrative Claude commands are not session targets", () => {
   assert.equal(isClaudeSession("claude", ["claude", "plugin", "marketplace", "update"]), false);
   assert.equal(isClaudeSession("claude", ["claude", "agents", "--json"]), false);
+  assert.equal(isClaudeSession("claude", ["claude", "plugin", "eval", "."]), true);
   assert.equal(isClaudeSession("claude", ["claude", "--resume", "123"]), true);
   assert.equal(isClaudeSession("2.1.207", ["/home/user/.local/share/claude/versions/2.1.207", "-p", "hello"]), true);
+});
+
+test("Claude is recognised by the program it runs, whatever it is called", () => {
+  assert.equal(isClaudeSession("claude.exe", ["claude.exe", "-p", "hello"]), true);
+  assert.equal(isClaudeSession("renamed", ["renamed", "-p"], "/usr/lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe"), true);
+  assert.equal(isClaudeSession("renamed", ["renamed"], "/usr/local/bin/claude (deleted)"), true);
+  assert.equal(isClaudeSession("vim", ["vim", "claude.exe"], "/usr/bin/vim"), false);
+  assert.equal(isClaudeSession("claude", ["claude", "--version"], "/usr/local/bin/claude"), false);
 });
 
 test("a scope shared with Codex is never safe to freeze", () => {

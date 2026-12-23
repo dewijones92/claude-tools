@@ -22,7 +22,7 @@
  * exactly when usage is heaviest, and its backoff is shared with every other
  * consumer of the cache (a `watch claude-usage.ts` in a terminal can swallow
  * the monitor's attempt for that tick), so a tick works from
- * the last good reading while it is younger than MAX_STALE_MS and only gives
+ * the last good reading while it is younger than blindAfterMs() and only gives
  * up beyond that. Killing on a stale reading whose window has since rolled
  * over is the one thing that would be worse than not killing, so a breach
  * past its resets_at is ignored while stale.
@@ -55,13 +55,14 @@
  *   ./claude-usage-monitor.ts --test          # send a test toast and exit
  *   ./claude-usage-monitor.ts --kill-dry-run  # list what the tripwire would kill
  *   ./claude-usage-monitor.ts --dry-run       # full tick, but kill/toast/state only logged
+ *   ./claude-usage-monitor.ts --hold=55       # for 55s, pause any Claude that starts; reads no usage
  */
 
 import { join } from "node:path";
 import { homedir } from "node:os";
 
 import { listAgents } from "./src/agents.ts";
-import { decideBlind, pausesWhenBlind } from "./src/blind.ts";
+import { blindAfterMs, decideBlind, pausesWhenBlind } from "./src/blind.ts";
 import {
   cgroupOf,
   decideEscalation,
@@ -76,7 +77,7 @@ import { killAllClaudeProcesses, listClaudeProcesses } from "./src/kill-claude.t
 import { createLogger } from "./src/log.ts";
 import type { Logger } from "./src/log.ts";
 import { sendWindowsToast } from "./src/notify.ts";
-import { fetchPlanLimits } from "./src/plan-limits.ts";
+import { fetchPlanLimits, readingAgeMs } from "./src/plan-limits.ts";
 import { armResetTick, earliestReset } from "./src/reset-timer.ts";
 import {
   enqueueKilled,
@@ -101,8 +102,7 @@ const STATE_PATH = join(
   "monitor-state.json",
 );
 const STEP_PERCENT = 5;
-/** How old the last good reading may be and still drive a tick. */
-const MAX_STALE_MS = 10 * 60_000;
+const HOLD_INTERVAL_MS = 200;
 
 /** One toast per failure episode, once ticks have been failing this long. */
 const FAILURE_NOTICE_MS = 30 * 60_000;
@@ -611,6 +611,23 @@ function windowKeyOf(items: readonly WatchedItem[]): string | null {
   return earliestReset(items.map((item) => item.resetsAt))?.iso ?? null;
 }
 
+async function holdPaused(seconds: number): Promise<void> {
+  if (!Number.isFinite(seconds) || seconds <= 0) throw new Error("write --hold=SECONDS, for example --hold=55");
+  log.info("hold.start", "pausing anything that starts until the next tick", { seconds, pid: process.pid });
+  const until = Date.now() + seconds * 1_000;
+  let paused = 0;
+  let failed = 0;
+  while (Date.now() < until) {
+    const outcome = await freezeAllClaudeProcesses(log);
+    paused += outcome.affected.length;
+    failed += outcome.failed;
+    if (outcome.affected.length > 0) summariseFreeze(outcome, log, "freeze.done");
+    await new Promise((resolve) => setTimeout(resolve, HOLD_INTERVAL_MS));
+  }
+  log.info("hold.done", "hold finished", { paused, failed });
+  if (failed > 0) process.exitCode = 1;
+}
+
 async function main(): Promise<void> {
   if (process.argv.includes("--status")) {
     await printStatus();
@@ -637,6 +654,12 @@ async function main(): Promise<void> {
     process.exit(ok ? 0 : 1);
   }
 
+  const hold = process.argv.find((argument) => argument.startsWith("--hold"));
+  if (hold !== undefined) {
+    await holdPaused(Number(hold.replace(/^--hold=?/, "") || Number.NaN));
+    return;
+  }
+
   const effects: TickEffects = { dryRun: process.argv.includes("--dry-run") };
   log.info("tick.start", "monitor tick starting", {
     dryRun: effects.dryRun,
@@ -656,9 +679,13 @@ async function main(): Promise<void> {
 
   // stale data still drives the tick - see the staleness note at the top
   const fetchError = limits.fetch_error;
-  const asOf = Date.parse(limits.as_of);
-  const staleMs = Number.isNaN(asOf) ? Number.POSITIVE_INFINITY : Date.now() - asOf;
-  if (fetchError !== undefined && staleMs >= MAX_STALE_MS) {
+  const staleMs = readingAgeMs(limits.as_of, Date.now());
+  const items = watchedItems(limits);
+  const blindAfter = blindAfterMs(
+    pausesWhenBlind(process.env),
+    Math.max(0, ...items.map((item) => item.percent)),
+  );
+  if (fetchError !== undefined && staleMs >= blindAfter) {
     const age = Number.isFinite(staleMs) ? `${Math.round(staleMs / 60_000)}m old` : "undated";
     await actWhileBlind(fetchError, limits, effects);
     await reportFailingTick(state, `${fetchError}; last good reading ${age}`, effects);
@@ -672,7 +699,6 @@ async function main(): Promise<void> {
     });
   }
 
-  const items = watchedItems(limits);
   const next: MonitorState = {};
   const crossings: string[] = [];
   const raisedKeys: string[] = [];

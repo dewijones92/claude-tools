@@ -407,8 +407,13 @@ async function apply(freeze: boolean, log: Logger): Promise<FreezeOutcome> {
         cgroup: ownCgroup ?? "unknown",
         consequence: freeze ? "an interactive session may need `fg` to resume" : "released",
       });
-    } catch {
-      failed += 1; // exited between listing and signalling
+    } catch (error) {
+      if ((await processState(target.pid)) === null) continue;
+      failed += 1;
+      log.error("freeze.signal-failed", "could not signal a Claude process", {
+        pid: target.pid,
+        error: String(error),
+      });
     }
   }
 

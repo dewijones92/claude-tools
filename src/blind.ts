@@ -14,6 +14,14 @@ export function pausesWhenBlind(env: NodeJS.ProcessEnv): boolean {
   return env["CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND"] === "1";
 }
 
+const BLIND_AFTER_MS = 10 * 60_000;
+const BLIND_AFTER_NEAR_LIMIT_MS = 2 * 60_000;
+const NEAR_LIMIT_PERCENT = 90;
+
+export function blindAfterMs(enabled: boolean, highestPercent: number): number {
+  return enabled && highestPercent >= NEAR_LIMIT_PERCENT ? BLIND_AFTER_NEAR_LIMIT_MS : BLIND_AFTER_MS;
+}
+
 export function decideBlind(input: {
   readonly enabled: boolean;
   readonly error: string;
@@ -23,7 +31,7 @@ export function decideBlind(input: {
 }): BlindDecision {
   if (!input.enabled) return { action: "none", reason: "pausing when blind is not enabled" };
   if (TOKEN_MISSING_ERRORS.has(input.error)) {
-    return { action: "none", reason: "not signed in, so nothing can spend" };
+    return { action: "pause", reason: "no subscription login, so a running Claude would be spending some other way" };
   }
   if (input.error !== TOKEN_EXPIRED_ERROR) {
     return { action: "pause", reason: "usage cannot be read and Claude may be spending" };

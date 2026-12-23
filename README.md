@@ -11,12 +11,14 @@ Linux and Node 23.6 or newer. There is nothing to build.
 node ./claude-usage-monitor.ts --status   # is it working, and what has it paused?
 ```
 
-In a container without systemd, run `node claude-usage-monitor.ts` once a minute yourself.
+In a container without systemd, run `node claude-usage-monitor.ts` once a minute yourself. While it has Claude paused, run
+`node claude-usage-monitor.ts --hold=55` between those runs, so that a new session is stopped
+within a fraction of a second instead of up to a minute.
 
 | Setting | Effect |
 |---|---|
 | `CLAUDE_USAGE_MONITOR_PAUSE_PERCENT=98` | Pause at 98% instead of 99% (above 90, at most 100) |
-| `CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND=1` | Also pause when usage cannot be read for 10 minutes |
+| `CLAUDE_USAGE_MONITOR_PAUSE_WHEN_BLIND=1` | Also pause when usage cannot be read for 10 minutes (2 when it was last at 90% or more), or when no subscription is signed in |
 
 Three more tools share the code: `claude-usage.ts` prints usage and limits as JSON, `claude-transcript.ts` copies a past
 session to the clipboard, and `wsl-memory-watchdog.ts` shows a Windows notification before WSL runs out of memory (run it
