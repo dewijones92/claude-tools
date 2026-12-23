@@ -1,0 +1,9 @@
+name: PR quality
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  pr-quality:
+    uses: dewijones92/semel-scriptum-ubique-valet/.github/workflows/pr-quality.yml@main
