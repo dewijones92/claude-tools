@@ -28,6 +28,13 @@ test("the closer to the limit, the sooner an unreadable figure counts as blind",
   assert.equal(blindAfterMs(false, 99), 600_000);
 });
 
+test("no login counts as blind at once, however fresh the last figure is", () => {
+  const missing = "no access token in credentials file";
+  assert.equal(blindAfterMs(true, 5, missing), 0);
+  assert.equal(blindAfterMs(false, 5, missing), 600_000);
+  assert.equal(blindAfterMs(true, 5, TOKEN_EXPIRED_ERROR), 600_000);
+});
+
 test("a reading from the future is never fresh", () => {
   assert.equal(readingAgeMs("2099-01-01T00:00:00Z", NOW), Number.POSITIVE_INFINITY);
   assert.equal(readingAgeMs("not a date", NOW), Number.POSITIVE_INFINITY);
@@ -45,10 +52,10 @@ test("an expired token releases once the breached window has reset", () => {
   assert.equal(decideBlind({ ...base, error: TOKEN_EXPIRED_ERROR, lastKnown }).action, "release");
 });
 
-test("an expired token inside a breached window stays paused", () => {
+test("an expired token inside a breached window keeps pausing, new sessions too", () => {
   for (const resetsAt of [LATER, null]) {
     const lastKnown = [{ percent: 99, resetsAt }];
-    assert.equal(decideBlind({ ...base, error: TOKEN_EXPIRED_ERROR, lastKnown }).action, "none");
+    assert.equal(decideBlind({ ...base, error: TOKEN_EXPIRED_ERROR, lastKnown }).action, "pause");
   }
 });
 

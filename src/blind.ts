@@ -18,7 +18,8 @@ const BLIND_AFTER_MS = 10 * 60_000;
 const BLIND_AFTER_NEAR_LIMIT_MS = 2 * 60_000;
 const NEAR_LIMIT_PERCENT = 90;
 
-export function blindAfterMs(enabled: boolean, highestPercent: number): number {
+export function blindAfterMs(enabled: boolean, highestPercent: number, error?: string): number {
+  if (enabled && error !== undefined && TOKEN_MISSING_ERRORS.has(error)) return 0;
   return enabled && highestPercent >= NEAR_LIMIT_PERCENT ? BLIND_AFTER_NEAR_LIMIT_MS : BLIND_AFTER_MS;
 }
 
@@ -42,6 +43,6 @@ export function decideBlind(input: {
     return Number.isNaN(resetsAt) || resetsAt > input.now;
   });
   return stillBreached
-    ? { action: "none", reason: "token expired inside a breached window; staying paused until it resets" }
+    ? { action: "pause", reason: "token expired inside a breached window; staying paused until it resets" }
     : { action: "release", reason: "token expired and only a running Claude can renew it" };
 }
