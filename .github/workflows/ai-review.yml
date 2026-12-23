@@ -1,0 +1,23 @@
+name: AI review
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+  issue_comment:
+    types: [created, edited, deleted]
+  check_run:
+    types: [created, completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number to set the AI review status on
+        required: true
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: write
+jobs:
+  gate:
+    uses: dewijones92/semel-scriptum-ubique-valet/.github/workflows/ai-review.yml@main
