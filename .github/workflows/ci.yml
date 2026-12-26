@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - name: Let the tests make their own process namespaces and cgroups
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
